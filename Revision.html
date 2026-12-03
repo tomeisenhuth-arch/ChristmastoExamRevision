@@ -798,14 +798,19 @@ function qContext(q){
     head:"QUESTION ("+q.m+" marks):\n"+q.q+"\n\nMARKS AVAILABLE BY AO: AO1 "+am[0]+", AO2 "+am[1]+", AO3 "+am[2]+"\n\nMARK SCHEME:\n"+q.ms+(q.er?("\n\nEXAMINER NOTES:\n"+q.er):"")
       +(pts.length?("\n\nNUMBERED MARK-SCHEME POINTS (for the \"hit\" list; use the ids exactly as written):\n"+pts.map(function(p){ return p.id+": "+p.t; }).join("\n")):"") };
 }
+var PROXY_ERR="";
 async function proxyJson(sys, user, maxTok, accept){
   for(var attempt=0; attempt<3; attempt++){
     var ctl=new AbortController(), to=setTimeout(function(){ ctl.abort(); },50000);
     try{
       var r=await fetch(CO_PROXY,{ method:"POST", headers:{ "Content-Type":"application/json" }, signal:ctl.signal, body:JSON.stringify({ model:"claude-sonnet-4-5", max_tokens:maxTok, system:sys, messages:[{ role:"user", content:user }] }) });
-      var d=await r.json(), txt=d&&d.content&&d.content[0]&&d.content[0].text||"";
-      var out=accept(txt); if(out) return out;
-    }catch(e){} finally{ clearTimeout(to); }
+      var raw=await r.text(), d=null; try{ d=JSON.parse(raw); }catch(e2){}
+      var txt=d&&d.content&&d.content[0]&&d.content[0].text||"";
+      if(!r.ok){ PROXY_ERR="the marking service answered "+r.status+": "+String(raw).replace(/\s+/g," ").slice(0,140); }
+      else if(!txt){ PROXY_ERR="the marking service sent an empty reply: "+String(raw).replace(/\s+/g," ").slice(0,140); }
+      else { var out=null; try{ out=accept(txt); }catch(e3){ PROXY_ERR="the reply could not be read ("+e3.message+")"; }
+        if(out){ PROXY_ERR=""; return out; } if(!PROXY_ERR) PROXY_ERR="the reply was not in the expected form: "+txt.replace(/\s+/g," ").slice(0,140); }
+    }catch(e){ PROXY_ERR=(e&&e.name==="AbortError")?"the marking service took too long (over 50 seconds)":"the browser could not reach the marking service ("+(e&&e.message||"network error")+"). This usually means the service does not allow this website yet"; } finally{ clearTimeout(to); }
     await new Promise(function(r){ setTimeout(r,800*(attempt+1)); });
   }
   return null;
@@ -955,7 +960,7 @@ async function sitMarkAll2(s){
   }
   await Promise.all([worker(),worker(),worker()]);
   var missing=s.qs.filter(function(x){ return !s.marking[x.k]; });
-  if(missing.length){ s.phase="retry"; s.err=missing.length+" answer"+(missing.length===1?"":"s")+" could not be marked just now."; return sitRender(s); }
+  if(missing.length){ s.phase="retry"; s.err=missing.length+" answer"+(missing.length===1?"":"s")+" could not be marked just now."+(PROXY_ERR?" Reason: "+PROXY_ERR+".":""); return sitRender(s); }
   sitFit(s.marking);
   var rows=sitRows(s.marking,s.topics,s.name), r=null, cf=s.ans&&s.ans._conf;
   rows.forEach(function(w){ w.comment+=" (Christmas revision pack"+(cf?"; self-rated "+cf+"/5 before sitting":"")+")"; });
