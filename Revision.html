@@ -809,7 +809,7 @@ async function proxyJson(sys, user, maxTok, accept){
       if(!r.ok){ PROXY_ERR="the marking service answered "+r.status+": "+String(raw).replace(/\s+/g," ").slice(0,140); }
       else if(!txt){ PROXY_ERR="the marking service sent an empty reply: "+String(raw).replace(/\s+/g," ").slice(0,140); }
       else { var out=null; try{ out=accept(txt); }catch(e3){ PROXY_ERR="the reply could not be read ("+e3.message+")"; }
-        if(out){ PROXY_ERR=""; return out; } if(!PROXY_ERR) PROXY_ERR="the reply was not in the expected form: "+txt.replace(/\s+/g," ").slice(0,140); }
+        if(out){ PROXY_ERR=""; return out; } if(!PROXY_ERR) { var t1=txt.replace(/\s+/g," "); PROXY_ERR="the reply was not in the expected form ("+t1.length+" characters): "+t1.slice(0,110)+" … "+t1.slice(-110); } }
     }catch(e){ PROXY_ERR=(e&&e.name==="AbortError")?"the marking service took too long (over 50 seconds)":"the browser could not reach the marking service ("+(e&&e.message||"network error")+"). This usually means the service does not allow this website yet"; } finally{ clearTimeout(to); }
     await new Promise(function(r){ setTimeout(r,800*(attempt+1)); });
   }
