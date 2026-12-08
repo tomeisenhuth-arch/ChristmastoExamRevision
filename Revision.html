@@ -5,7 +5,7 @@
 <meta charset="utf-8" />
 <meta name="referrer" content="no-referrer" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>A-Level PE — Christmas revision</title>
+<title>A-Level PE Course Manager</title>
 <style>
 :root{--paper:#EEF1F2;--card:#FFFFFF;--ink:#172029;--muted:#5F6E79;--line:#E3E7EA;--steel:#3E7CB1;
   --ao1:#CF5E8C;--ao1h:#FBD0E0;--ao1t:#B0396A;--ao2:#4E8FC0;--ao2h:#CBE3F5;--ao2t:#2E6C9E;--ao3:#D6A82A;--ao3h:#FBEDB0;--ao3t:#8A6B10;
@@ -963,7 +963,7 @@ async function sitMarkAll2(s){
   if(missing.length){ s.phase="retry"; s.err=missing.length+" answer"+(missing.length===1?"":"s")+" could not be marked just now."+(PROXY_ERR?" Reason: "+PROXY_ERR+".":""); return sitRender(s); }
   sitFit(s.marking);
   var rows=sitRows(s.marking,s.topics,s.name), r=null, cf=s.ans&&s.ans._conf;
-  rows.forEach(function(w){ w.comment+=" (Christmas revision pack"+(cf?"; self-rated "+cf+"/5 before sitting":"")+")"; });
+  rows.forEach(function(w){ w.comment+=" (A-Level PE Course Manager"+(cf?"; self-rated "+cf+"/5 before sitting":"")+")"; });
   try{ r=await rpc("test_sit_mark",{ p_id:S.session.id, p_pin:S.session.pin, p_test_id:s.id, p_marking:s.marking, p_rows:rows }); }catch(e){ r=null; }
   if(r==null){
     var g=null; try{ g=await rpc("test_sit_get",{ p_id:S.session.id, p_pin:S.session.pin, p_test_id:s.id }); }catch(e){}
@@ -1188,7 +1188,7 @@ function renderLogin(){
   var gs=[]; (S.roster||[]).forEach(function(r){ if(gs.indexOf(r.grp)<0) gs.push(r.grp); });
   gs.sort(); if(!S.loginGroup&&gs.length) S.loginGroup=gs[0];
   function lab(g){ return g==="2026A"?"Year 12":(g==="2025A"?"Year 13":g); }
-  var h='<div class="login"><h1 class="login-h">Christmas revision</h1><p class="login-s">A-Level PE · a lesson and two marked tests on each topic. Use the same name and PIN as your PE tracker.</p>';
+  var h='<div class="login"><h1 class="login-h">A-Level PE Course Manager</h1><p class="login-s">A-Level PE · a lesson and two marked tests on each topic. Use the same name and PIN as your PE tracker.</p>';
   if(!S.roster){ h+='<div class="loading">Loading names…</div>'; }
   else {
     h+='<div class="seg">'+gs.map(function(g){ return '<button class="'+(S.loginGroup===g?"on":"")+'" onclick="setGroup(\''+esc(g)+'\')">'+esc(lab(g))+'</button>'; }).join("")+'</div>';
@@ -1201,7 +1201,7 @@ function renderLogin(){
   return h+'</div>';
 }
 function shell(){
-  return '<div class="topbar"><b style="color:var(--ink)">Christmas revision</b><span class="dot"></span><span>'+esc(S.me.name)+'</span><span class="spacer"></span><button class="logout" onclick="logout()">Sign out</button></div>';
+  return '<div class="topbar"><b style="color:var(--ink)">A-Level PE Course Manager</b><span class="dot"></span><span>'+esc(S.me.name)+'</span><span class="spacer"></span><button class="logout" onclick="logout()">Sign out</button></div>';
 }
 function daysLeft(){
   var a=new Date(today()+"T12:00:00"), b=new Date(DUE+"T12:00:00"); return Math.max(0,Math.round((b-a)/86400000));
@@ -1241,7 +1241,7 @@ function rowHtml(t, by){
 function renderHome(){
   var by=packByCode(), order=specOrder(), nu=nextUp();
   var first=String(S.me.name||"").split(" ")[0];
-  var h=shell()+'<div class="hero"><h1>CHRISTMAS REVISION · '+(isY12()?"YEAR 12":"YEAR 13")+'</h1><div class="big">'+esc(first)+', a lesson and two marked tests on each topic.</div>'
+  var h=shell()+'<div class="hero"><h1>A-LEVEL PE COURSE MANAGER · '+(isY12()?"YEAR 12":"YEAR 13")+'</h1><div class="big">'+esc(first)+', a lesson and two marked tests on each topic.</div>'
     +'<div class="sub">Your marks go to your teacher, so that when we are back we know what you know and what we need to work on together.</div>'+statsHtml()+'</div>';
   if(S.loadErr) h+='<div class="err">'+esc(S.loadErr)+'</div>';
   else if(!order.length) h+='<div class="note">No revision tests have been set for you yet. Check with your teacher.</div>';
