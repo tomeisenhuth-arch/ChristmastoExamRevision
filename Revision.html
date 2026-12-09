@@ -578,6 +578,7 @@ DATA.topics.forEach(function(t){ TOPIC_BY[t.c]=t; });
 DATA.qs.forEach(function(q){ BANK_BY[q.k]=q; });
 var PAPERS=DATA.papers||[], GRADES=DATA.grades||[], PAPER_BY={}; PAPERS.forEach(function(p){ PAPER_BY[p.name]=p; });
 function isPaperName(n){ return !!PAPER_BY[n]; }
+function isCustomT(t){ return !!t && !PAPER_BY[t.name] && !/^A-Level PE Course Manager/.test(String(t.name||"")); }
 function gradeOf(got,max){ for(var i=0;i<GRADES.length;i++){ if(got*100>=GRADES[i][1]*max) return GRADES[i][0]; } return "U"; }
 function gradeNeed(got,max){ /* marks needed for the next grade up, or null at the top */
   for(var i=GRADES.length-1;i>=0;i--){ var need=Math.ceil(GRADES[i][1]*max/100-1e-9); if(got<need) return { grade:GRADES[i][0], marks:need, more:need-got }; }
@@ -673,6 +674,7 @@ async function loadTests(){ try{ S.tests = await rpc("revision_mine",{p_id:S.ses
 function packByCode(){
   var by={};
   (S.tests||[]).forEach(function(t){
+    if(isCustomT(t)) return;
     var c=(t.topics||[])[0]; if(!c) return;
     var m=String(t.name).match(/Test (\d)/); if(!m) return;
     (by[c]=by[c]||{})["t"+m[1]]=t;
@@ -1065,9 +1067,11 @@ function sitQ(x,i){
   }
   return h+'</div>';
 }
-function paperImgs(q){ var d=(S.sit&&S.sit.paper)?S.sit.paper.dir:""; var im=(q.img||[]).map(function(f){ return '<img class="pq-img" loading="lazy" src="'+esc(d+f)+'" alt="Question '+esc(paperQNum(q.k))+' as printed in the paper">'; }).join(""); return im?'<div class="pq-wrap">'+im+'</div>'+'<div class="pq-hint">Swipe the question sideways if the print is small</div>':""; }
+function paperOf(k){ var m=/^PP:([^:]+):/.exec(String(k||"")); if(!m) return null; for(var i=0;i<PAPERS.length;i++){ if(PAPERS[i].id===m[1]) return PAPERS[i]; } return null; }
+function paperSrc(k){ var p=paperOf(k); return p?("From the "+p.series+" Paper "+p.paper+", question "+paperQNum(k)):""; }
+function paperImgs(q){ var d=(S.sit&&S.sit.paper)?S.sit.paper.dir:((paperOf(q.k)||{}).dir||""); var im=(q.img||[]).map(function(f){ return '<img class="pq-img" loading="lazy" src="'+esc(d+f)+'" alt="Question '+esc(paperQNum(q.k))+' as printed in the paper">'; }).join(""); return im?'<div class="pq-wrap">'+im+'</div>'+'<div class="pq-hint">Swipe the question sideways if the print is small</div>':""; }
 function paperQ(x,i){
-  var s=S.sit, q=BANK_BY[x.k], a=s.ans[x.k]||"", h='<div class="sit-q pq" id="pq'+i+'"><div class="sit-qh"><span class="tb-qn">Q'+esc(paperQNum(q.k))+'</span><span class="tb-m">'+q.m+' mark'+(q.m===1?"":"s")+'</span></div>'+paperImgs(q);
+  var s=S.sit, q=BANK_BY[x.k], a=s.ans[x.k]||"", h='<div class="sit-q pq" id="pq'+i+'"><div class="sit-qh"><span class="tb-qn">'+(s.paper?'Q'+esc(paperQNum(q.k)):(i+1))+'</span><span class="tb-m">'+q.m+' mark'+(q.m===1?"":"s")+'</span></div>'+(s.paper?'':'<div class="wl-d" style="margin:-2px 0 6px">'+esc(paperSrc(q.k))+'</div>')+paperImgs(q);
   if(q.ty==="mcq"){
     h+='<div class="pq-opts">'+(q.opts||["A","B","C","D"]).map(function(l){ return '<label class="pq-opt'+(a===l?" on":"")+'"><input type="radio" name="sq'+i+'" '+(a===l?"checked":"")+' onchange="sitAns('+i+',\''+l+'\');paperOpt(this)"/> '+l+'</label>'; }).join("")+'</div>';
   } else {
@@ -1100,7 +1104,7 @@ function sitResultQ(x,i){
 function paperResultQ(x,i,m){
   var s=S.sit, q=BANK_BY[x.k], a=s.ans[x.k]||"", full=m.got===m.max, cls=full?"good":(m.got===0?"bad":"mid");
   var shown=a, right=q.ty==="mcq"?((String(q.ms||"").match(/^\s*([A-F])\b/)||[])[1]||""):"";
-  return '<div class="sit-q"><div class="sit-qh"><span class="tb-qn">Q'+esc(paperQNum(q.k))+'</span><span class="sit-score '+cls+'">'+m.got+' / '+m.max+'</span>'+(m.by==="teacher"?'<span class="wl-d">marked by a teacher</span>':'')+'</div>'
+  return '<div class="sit-q"><div class="sit-qh"><span class="tb-qn">'+(s.paper?'Q'+esc(paperQNum(q.k)):(i+1))+'</span><span class="sit-score '+cls+'">'+m.got+' / '+m.max+'</span>'+(m.by==="teacher"?'<span class="wl-d">marked by a teacher</span>':'')+'</div>'
     +'<details class="sit-ms"><summary>Show the question</summary>'+paperImgs(q)+'</details>'
     +(q.ty==="mcq"?'<div class="tb-ans"><span class="wl-d">Your answer:</span> '+(a?'<b>'+esc(a)+'</b>':'<i>none</i>')+'</div>':markedAnswer(q,a,m,true))
     +(q.ty==="mcq"&&a!==right?'<div class="sit-fb">The answer was <b>'+esc(q.ms)+'</b></div>':(m.fb?'<div class="sit-fb">'+esc(m.fb)+'</div>':''))+reviewLine(m)
@@ -1207,7 +1211,7 @@ function daysLeft(){
   var a=new Date(today()+"T12:00:00"), b=new Date(DUE+"T12:00:00"); return Math.max(0,Math.round((b-a)/86400000));
 }
 function statsHtml(){
-  var T=(S.tests||[]).filter(function(t){ return !isPaperName(t.name); }), done=T.filter(function(t){ return t.status==="marked"; }), g=[0,0,0], m=[0,0,0], tg=0, tm=0;
+  var T=(S.tests||[]).filter(function(t){ return !isPaperName(t.name) && !isCustomT(t); }), done=T.filter(function(t){ return t.status==="marked"; }), g=[0,0,0], m=[0,0,0], tg=0, tm=0;
   var ids={}; T.forEach(function(t){ ids["bt:"+t.test_id]=1; });
   (S.rows||[]).forEach(function(r){ if(!ids[r.qref]) return;
     g[0]+=+r.ao1_got||0; m[0]+=+r.ao1_max||0; g[1]+=+r.ao2_got||0; m[1]+=+r.ao2_max||0; g[2]+=+r.ao3_got||0; m[2]+=+r.ao3_max||0; });
@@ -1222,7 +1226,7 @@ function statsHtml(){
   return h;
 }
 function paceHtml(){
-  var T=(S.tests||[]).filter(function(t){ return !isPaperName(t.name); }), left=T.filter(function(t){ return t.status!=="marked"; }), mins=0; left.forEach(function(t){ mins+=(+t.mins||20); });
+  var T=(S.tests||[]).filter(function(t){ return !isPaperName(t.name) && !isCustomT(t); }), left=T.filter(function(t){ return t.status!=="marked"; }), mins=0; left.forEach(function(t){ mins+=(+t.mins||20); });
   if(!left.length) return '';
   var d=Math.max(1,daysLeft()), per=Math.ceil(left.length/d), hrs=(mins/60).toFixed(1).replace(".0","");
   var openT=T.filter(function(t){ return t.is_open; }).length;
@@ -1238,14 +1242,23 @@ function rowHtml(t, by){
   return '<div class="row" onclick="openTopic(\''+t.c+'\')"><div class="nm"><b>'+esc(t.t)+'</b>'+(isY12()&&FRESH.indexOf(t.c)>-1?' <span class="chip new">New this term</span>':'')
     +'<div class="chips"><span class="chip '+(rd?"ok":"todo")+'">Lesson '+(rd?"✓":"–")+'</span>'+chip("Test 1",t1,a)+chip("Test 2",t2,b)+'</div></div><span class="arrow">›</span></div>';
 }
+function customCard(){
+  var L=(S.tests||[]).filter(isCustomT).map(function(t){ return Object.assign({},t,{ mins:t.mins||Math.max(5,Math.round((t.marks||5)*1.2)) }); });
+  if(!L.length) return '';
+  L.sort(function(a,b){ var A=a.status==="marked"?1:0, B=b.status==="marked"?1:0; return (A-B)||(String(a.sit_date||"")<String(b.sit_date||"")?-1:1); });
+  var left=L.filter(function(t){ return t.status!=="marked"; }).length;
+  return '<div class="card"><div class="card-h">Set by your teacher <small>'+(left?left+' to do':'all done')+'</small></div><div class="steps">'
+    +L.map(function(t,i){ return testStep(i+1,t,esc(t.name),t.note?esc(t.note):"Set by your teacher"); }).join("")+'</div></div>';
+}
 function renderHome(){
   var by=packByCode(), order=specOrder(), nu=nextUp();
   var first=String(S.me.name||"").split(" ")[0];
   var h=shell()+'<div class="hero"><h1>A-LEVEL PE COURSE MANAGER · '+(isY12()?"YEAR 12":"YEAR 13")+'</h1><div class="big">'+esc(first)+', a lesson and two marked tests on each topic.</div>'
     +'<div class="sub">Your marks go to your teacher, so that when we are back we know what you know and what we need to work on together.</div>'+statsHtml()+'</div>';
   if(S.loadErr) h+='<div class="err">'+esc(S.loadErr)+'</div>';
-  else if(!order.length) h+='<div class="note">No revision tests have been set for you yet. Check with your teacher.</div>';
+  else if(!order.length) h+=(customCard()||'<div class="note">No revision tests have been set for you yet. Check with your teacher.</div>');
   else {
+    h+=customCard();
     h+=paceHtml();
     h+=reportCard();
     h+=papersCard();
